@@ -1,19 +1,21 @@
-using Application.Interfaces.EmailSender;
-using MailKit.Net.Smtp;
-using MailKit.Security;
-using Microsoft.Extensions.Options;
-using MimeKit;
 using System.Net;
+using System.Net.Http.Headers;
+using System.Text;
+using System.Text.Json;
+using Application.Interfaces.EmailSender;
+using Microsoft.Extensions.Options;
 
 namespace Infrastructure.Notifications;
 
-public class SmtpEmailSender : IEmailSenderService
+public class ResendEmailSender : IEmailSenderService
 {
-    private readonly SmtpOptions _options;
+    private readonly ResendOptions _options;
+    private readonly HttpClient _httpClient;
 
-    public SmtpEmailSender(IOptions<SmtpOptions> options)
+    public ResendEmailSender(IOptions<ResendOptions> options, HttpClient httpClient)
     {
         _options = options.Value;
+        _httpClient = httpClient;
     }
 
     public async Task SendPasswordResetEmailAsync(string to, string token)
@@ -87,55 +89,45 @@ public class SmtpEmailSender : IEmailSenderService
 
     private async Task SendEmailAsync(string to, string subject, string htmlBody)
     {
-        if (string.IsNullOrWhiteSpace(_options.Email))
-            throw new InvalidOperationException("No se encontró MailKit:Email para enviar el correo.");
+        if (string.IsNullOrWhiteSpace(_options.ApiKey))
+            throw new InvalidOperationException("No se encontró Resend:ApiKey. Configúralo en User Secrets o en la variable de entorno Resend__ApiKey.");
 
-        if (string.IsNullOrWhiteSpace(_options.PasswordGmail))
-            throw new InvalidOperationException("No se encontró MailKit:PasswordGmail. Configúralo en User Secrets o en la variable de entorno MailKit__PasswordGmail.");
+        if (string.IsNullOrWhiteSpace(_options.From))
+            throw new InvalidOperationException("No se encontró Resend:From para enviar el correo.");
 
-        if (string.IsNullOrWhiteSpace(_options.Server))
-            throw new InvalidOperationException("No se encontró MailKit:Server.");
+        if (string.IsNullOrWhiteSpace(_options.BaseUrl) || !Uri.TryCreate(_options.BaseUrl, UriKind.Absolute, out var baseUri))
+            throw new InvalidOperationException("Resend:BaseUrl debe configurarse con una URL absoluta.");
 
-        if (_options.Port <= 0)
-            throw new InvalidOperationException("MailKit:Port debe configurarse con un valor mayor que cero.");
+        string from = string.IsNullOrWhiteSpace(_options.FromName)
+            ? _options.From.Trim()
+            : $"{_options.FromName.Trim()} <{_options.From.Trim()}>";
 
-        var message = new MimeMessage();
-        message.From.Add(new MailboxAddress("GreenCongelados", _options.Email));
-        message.To.Add(new MailboxAddress("", to));
-        message.Subject = subject;
-
-        message.Body = new TextPart("html")
+        var payload = new
         {
-            Text = htmlBody
+            from,
+            to = new[] { to },
+            subject,
+            html = htmlBody
         };
 
-        using var client = new SmtpClient
+        string json = JsonSerializer.Serialize(payload);
+        using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(baseUri, "emails"))
         {
-            Timeout = Math.Max(1, _options.TimeoutSeconds) * 1000
+            Content = new StringContent(json, Encoding.UTF8, "application/json")
         };
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _options.ApiKey.Trim());
 
-        // El envío es best-effort y no admite cancelación: una vez confirmado el
-        // usuario y persistido el token, se intenta completar la entrega. La
-        // duración máxima la acota client.Timeout (MailKit:TimeoutSeconds).
-        try
+        // El envío es best-effort y no admite cancelación desde el request original:
+        // una vez confirmado el usuario y persistido el token, se intenta completar
+        // la entrega. La duración máxima la acota Resend:TimeoutSeconds.
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(Math.Max(1, _options.TimeoutSeconds)));
+        using var response = await _httpClient.SendAsync(request, timeout.Token);
+
+        if (!response.IsSuccessStatusCode)
         {
-            await client.ConnectAsync(_options.Server, _options.Port, SecureSocketOptions.StartTls);
-            await client.AuthenticateAsync(_options.Email, _options.PasswordGmail);
-            await client.SendAsync(message);
-        }
-        finally
-        {
-            if (client.IsConnected)
-            {
-                try
-                {
-                    await client.DisconnectAsync(true);
-                }
-                catch
-                {
-                    // No ocultar la excepción original del envío si falla el cierre de sesión.
-                }
-            }
+            string error = await response.Content.ReadAsStringAsync(timeout.Token);
+            throw new InvalidOperationException(
+                $"Resend respondió {(int)response.StatusCode} ({response.StatusCode}) al enviar el correo: {error}");
         }
     }
 }

@@ -88,26 +88,27 @@ builder.Services.AddOptions<UserTokenOptions>()
     .Validate(o => o.EmailConfirmationExpirationMinutes > 0, "UserTokens:EmailConfirmationExpirationMinutes debe configurarse con un valor mayor que cero.")
     .ValidateOnStart();
 
-// Email: sin credenciales SMTP se usa un sender que solo registra el token en el log.
-// Esto permite desplegar la demo sin configurar una casilla real.
-var smtpSection = builder.Configuration.GetSection(SmtpOptions.SectionName);
-var hasSmtpPassword = !string.IsNullOrWhiteSpace(builder.Configuration["MailKit:PasswordGmail"]);
+// Email: sin API key de Resend se usa un sender que solo registra el token en el log.
+// Esto permite desplegar la demo sin configurar un proveedor real.
+var resendSection = builder.Configuration.GetSection(ResendOptions.SectionName);
+var hasResendApiKey = !string.IsNullOrWhiteSpace(builder.Configuration["Resend:ApiKey"]);
 
-if (hasSmtpPassword)
+if (hasResendApiKey)
 {
-    builder.Services.AddOptions<SmtpOptions>()
-        .Bind(smtpSection)
-        .Validate(o => !string.IsNullOrWhiteSpace(o.Email), "MailKit:Email es obligatorio.")
-        .Validate(o => !string.IsNullOrWhiteSpace(o.Server), "MailKit:Server es obligatorio.")
-        .Validate(o => o.Port > 0, "MailKit:Port debe ser mayor que cero.")
+    builder.Services.AddOptions<ResendOptions>()
+        .Bind(resendSection)
+        .Validate(o => !string.IsNullOrWhiteSpace(o.ApiKey), "Resend:ApiKey es obligatorio.")
+        .Validate(o => !string.IsNullOrWhiteSpace(o.From), "Resend:From es obligatorio.")
+        .Validate(o => Uri.TryCreate(o.BaseUrl, UriKind.Absolute, out _), "Resend:BaseUrl debe ser una URL absoluta.")
+        .Validate(o => o.TimeoutSeconds > 0, "Resend:TimeoutSeconds debe ser mayor que cero.")
         .ValidateOnStart();
 
-    builder.Services.AddScoped<SmtpEmailSender>();
+    builder.Services.AddHttpClient<ResendEmailSender>();
     builder.Services.AddScoped<IEmailSenderService, BestEffortEmailSender>();
 }
 else
 {
-    builder.Services.Configure<SmtpOptions>(smtpSection);
+    builder.Services.Configure<ResendOptions>(resendSection);
     builder.Services.AddScoped<IEmailSenderService, ConsoleEmailSender>();
 }
 

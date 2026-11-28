@@ -24,7 +24,7 @@ El sistema resuelve la operación completa de una tienda de congelados: publicar
 - **Entity Framework Core 8** sobre **PostgreSQL**, con migraciones y un seeder de datos demo idempotente.
 - **JWT Bearer HS256** (`Microsoft.AspNetCore.Authentication.JwtBearer`, `System.IdentityModel.Tokens.Jwt`).
 - **BCrypt.Net-Next** para el hash de contraseñas.
-- **MailKit / MimeKit** para el envío de correos por SMTP.
+- **Resend** (API HTTP) para el envío de correos transaccionales.
 - **Swagger / Swashbuckle** con esquema de autenticación Bearer.
 - Configuración por `appsettings`, User Secrets y variables de entorno, validada al arrancar.
 
@@ -48,8 +48,8 @@ La dirección de dependencias va hacia el dominio. Las entidades no dependen de 
 - **Entidades de dominio con invariantes**: constructores y métodos validan las reglas (`Product.SyncStatusWithStock`, `Order.Create`, `User.ChangeRole`), con setters privados y `AppValidationException` para errores de negocio.
 - **DTOs como contrato**: las entidades no se exponen directamente; los DTOs se construyen con factories (`ProductDTO.Create`, `OrderDTO.Create`).
 - **Errores uniformes**: `AppValidationException` transporta mensaje, código y status HTTP; un middleware global los traduce a `{ error, code }`. Los errores de validación de `DataAnnotations` usan el mismo contrato.
-- **Options pattern**: `UserTokenOptions` y `SmtpOptions` se validan con `ValidateOnStart`, de modo que la API no arranca con configuración incompleta.
-- **Decorator para correo**: `BestEffortEmailSender` envuelve al sender SMTP para que un fallo de envío no revierta la operación ya confirmada; en Development sin credenciales se usa `ConsoleEmailSender`.
+- **Options pattern**: `UserTokenOptions` y `ResendOptions` se validan con `ValidateOnStart`, de modo que la API no arranca con configuración incompleta.
+- **Decorator para correo**: `BestEffortEmailSender` envuelve al sender de Resend para que un fallo de envío no revierta la operación ya confirmada; en Development sin credenciales se usa `ConsoleEmailSender`.
 
 ### Decisiones clave
 
@@ -108,7 +108,7 @@ Para las migraciones conviene usar la **Session pooler** o la conexión directa.
 
 - `Database:MigrateOnStartup=true` aplica las migraciones al iniciar.
 - `DbSeeder` crea los datos demo si la base está vacía.
-- Sin `MailKit:PasswordGmail`, la app usa el sender de consola y no envía correos reales. Para correo real, configurar `MailKit__Email`, `MailKit__PasswordGmail`, `MailKit__Server` y `MailKit__Port`.
+- Sin `Resend:ApiKey`, la app usa el sender de consola y no envía correos reales. Para correo real, configurar `Resend__ApiKey` y `Resend__From` (remitente verificado en Resend). En pruebas se puede usar `onboarding@resend.dev`, que solo entrega al email de la cuenta de Resend.
 - Render inyecta `PORT`; la aplicación escucha en `0.0.0.0:$PORT`.
 
 ### URLs
