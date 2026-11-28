@@ -10,10 +10,10 @@ namespace Infrastructure.Notifications;
 /// petición, y cualquier error se registra en el log sin propagarse.
 public sealed class BestEffortEmailSender : IEmailSenderService
 {
-    private readonly ResendEmailSender _inner;
+    private readonly BrevoEmailSender _inner;
     private readonly ILogger<BestEffortEmailSender> _logger;
 
-    public BestEffortEmailSender(ResendEmailSender inner, ILogger<BestEffortEmailSender> logger)
+    public BestEffortEmailSender(BrevoEmailSender inner, ILogger<BestEffortEmailSender> logger)
     {
         _inner = inner;
         _logger = logger;

@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 using Application.Interfaces.EmailSender;
@@ -7,12 +6,12 @@ using Microsoft.Extensions.Options;
 
 namespace Infrastructure.Notifications;
 
-public class ResendEmailSender : IEmailSenderService
+public class BrevoEmailSender : IEmailSenderService
 {
-    private readonly ResendOptions _options;
+    private readonly BrevoOptions _options;
     private readonly HttpClient _httpClient;
 
-    public ResendEmailSender(IOptions<ResendOptions> options, HttpClient httpClient)
+    public BrevoEmailSender(IOptions<BrevoOptions> options, HttpClient httpClient)
     {
         _options = options.Value;
         _httpClient = httpClient;
@@ -90,36 +89,36 @@ public class ResendEmailSender : IEmailSenderService
     private async Task SendEmailAsync(string to, string subject, string htmlBody)
     {
         if (string.IsNullOrWhiteSpace(_options.ApiKey))
-            throw new InvalidOperationException("No se encontró Resend:ApiKey. Configúralo en User Secrets o en la variable de entorno Resend__ApiKey.");
+            throw new InvalidOperationException("No se encontró Brevo:ApiKey. Configúralo en User Secrets o en la variable de entorno Brevo__ApiKey.");
 
         if (string.IsNullOrWhiteSpace(_options.From))
-            throw new InvalidOperationException("No se encontró Resend:From para enviar el correo.");
+            throw new InvalidOperationException("No se encontró Brevo:From para enviar el correo.");
 
         if (string.IsNullOrWhiteSpace(_options.BaseUrl) || !Uri.TryCreate(_options.BaseUrl, UriKind.Absolute, out var baseUri))
-            throw new InvalidOperationException("Resend:BaseUrl debe configurarse con una URL absoluta.");
+            throw new InvalidOperationException("Brevo:BaseUrl debe configurarse con una URL absoluta.");
 
-        string from = string.IsNullOrWhiteSpace(_options.FromName)
-            ? _options.From.Trim()
-            : $"{_options.FromName.Trim()} <{_options.From.Trim()}>";
+        object sender = string.IsNullOrWhiteSpace(_options.FromName)
+            ? new { email = _options.From.Trim() }
+            : new { name = _options.FromName.Trim(), email = _options.From.Trim() };
 
         var payload = new
         {
-            from,
-            to = new[] { to },
+            sender,
+            to = new[] { new { email = to } },
             subject,
-            html = htmlBody
+            htmlContent = htmlBody
         };
 
         string json = JsonSerializer.Serialize(payload);
-        using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(baseUri, "emails"))
+        using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(baseUri, "v3/smtp/email"))
         {
             Content = new StringContent(json, Encoding.UTF8, "application/json")
         };
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _options.ApiKey.Trim());
+        request.Headers.Add("api-key", _options.ApiKey.Trim());
 
         // El envío es best-effort y no admite cancelación desde el request original:
         // una vez confirmado el usuario y persistido el token, se intenta completar
-        // la entrega. La duración máxima la acota Resend:TimeoutSeconds.
+        // la entrega. La duración máxima la acota Brevo:TimeoutSeconds.
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(Math.Max(1, _options.TimeoutSeconds)));
         using var response = await _httpClient.SendAsync(request, timeout.Token);
 
@@ -127,7 +126,7 @@ public class ResendEmailSender : IEmailSenderService
         {
             string error = await response.Content.ReadAsStringAsync(timeout.Token);
             throw new InvalidOperationException(
-                $"Resend respondió {(int)response.StatusCode} ({response.StatusCode}) al enviar el correo: {error}");
+                $"Brevo respondió {(int)response.StatusCode} ({response.StatusCode}) al enviar el correo: {error}");
         }
     }
 }

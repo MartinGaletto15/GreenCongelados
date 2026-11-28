@@ -4,7 +4,7 @@ using Microsoft.Extensions.Logging;
 namespace Infrastructure.Notifications;
 
 /// Sender de demo/desarrollo: no envía correos reales, solo registra el token en el log.
-/// Se usa cuando Resend:ApiKey no está configurado.
+/// Se usa cuando Brevo:ApiKey no está configurado.
 public sealed class ConsoleEmailSender : IEmailSenderService
 {
     private readonly ILogger<ConsoleEmailSender> _logger;

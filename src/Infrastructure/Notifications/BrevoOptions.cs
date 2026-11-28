@@ -1,12 +1,12 @@
 namespace Infrastructure.Notifications;
 
-public class ResendOptions
+public class BrevoOptions
 {
-    public const string SectionName = "Resend";
+    public const string SectionName = "Brevo";
 
     public string ApiKey { get; set; } = string.Empty;
     public string From { get; set; } = string.Empty;
     public string FromName { get; set; } = "GreenCongelados";
-    public string BaseUrl { get; set; } = "https://api.resend.com";
+    public string BaseUrl { get; set; } = "https://api.brevo.com";
     public int TimeoutSeconds { get; set; } = 15;
 }

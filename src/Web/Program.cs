@@ -88,27 +88,27 @@ builder.Services.AddOptions<UserTokenOptions>()
     .Validate(o => o.EmailConfirmationExpirationMinutes > 0, "UserTokens:EmailConfirmationExpirationMinutes debe configurarse con un valor mayor que cero.")
     .ValidateOnStart();
 
-// Email: sin API key de Resend se usa un sender que solo registra el token en el log.
+// Email: sin API key de Brevo se usa un sender que solo registra el token en el log.
 // Esto permite desplegar la demo sin configurar un proveedor real.
-var resendSection = builder.Configuration.GetSection(ResendOptions.SectionName);
-var hasResendApiKey = !string.IsNullOrWhiteSpace(builder.Configuration["Resend:ApiKey"]);
+var brevoSection = builder.Configuration.GetSection(BrevoOptions.SectionName);
+var hasBrevoApiKey = !string.IsNullOrWhiteSpace(builder.Configuration["Brevo:ApiKey"]);
 
-if (hasResendApiKey)
+if (hasBrevoApiKey)
 {
-    builder.Services.AddOptions<ResendOptions>()
-        .Bind(resendSection)
-        .Validate(o => !string.IsNullOrWhiteSpace(o.ApiKey), "Resend:ApiKey es obligatorio.")
-        .Validate(o => !string.IsNullOrWhiteSpace(o.From), "Resend:From es obligatorio.")
-        .Validate(o => Uri.TryCreate(o.BaseUrl, UriKind.Absolute, out _), "Resend:BaseUrl debe ser una URL absoluta.")
-        .Validate(o => o.TimeoutSeconds > 0, "Resend:TimeoutSeconds debe ser mayor que cero.")
+    builder.Services.AddOptions<BrevoOptions>()
+        .Bind(brevoSection)
+        .Validate(o => !string.IsNullOrWhiteSpace(o.ApiKey), "Brevo:ApiKey es obligatorio.")
+        .Validate(o => !string.IsNullOrWhiteSpace(o.From), "Brevo:From es obligatorio.")
+        .Validate(o => Uri.TryCreate(o.BaseUrl, UriKind.Absolute, out _), "Brevo:BaseUrl debe ser una URL absoluta.")
+        .Validate(o => o.TimeoutSeconds > 0, "Brevo:TimeoutSeconds debe ser mayor que cero.")
         .ValidateOnStart();
 
-    builder.Services.AddHttpClient<ResendEmailSender>();
+    builder.Services.AddHttpClient<BrevoEmailSender>();
     builder.Services.AddScoped<IEmailSenderService, BestEffortEmailSender>();
 }
 else
 {
-    builder.Services.Configure<ResendOptions>(resendSection);
+    builder.Services.Configure<BrevoOptions>(brevoSection);
     builder.Services.AddScoped<IEmailSenderService, ConsoleEmailSender>();
 }
 
