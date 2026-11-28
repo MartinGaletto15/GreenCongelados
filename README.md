@@ -107,7 +107,7 @@ Para las migraciones conviene usar la **Session pooler** o la conexión directa.
 ### Arranque
 
 - `Database:MigrateOnStartup=true` aplica las migraciones al iniciar.
-- `DbSeeder` crea los datos demo si la base está vacía.
+- `DbSeeder` crea los datos demo si la base está vacía y garantiza que el cadete demo tenga un pedido asignado para recorrer la Ruta 02.
 - Sin `Brevo:ApiKey`, la app usa el sender de consola y no envía correos reales. Para correo real, configurar `Brevo__ApiKey` y `Brevo__From` (remitente verificado en Brevo). Brevo permite verificar una casilla individual, sin necesidad de dominio propio.
 - Render inyecta `PORT`; la aplicación escucha en `0.0.0.0:$PORT`.
 

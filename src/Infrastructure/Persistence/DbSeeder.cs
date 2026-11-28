@@ -7,7 +7,8 @@ using Microsoft.Extensions.Logging;
 namespace Infrastructure.Persistence;
 
 /// Carga inicial de datos de demostración. Es idempotente: si la base ya
-/// contiene usuarios, no vuelve a insertar nada.
+/// contiene usuarios, no vuelve a insertar el catálogo. Además garantiza que
+/// el cadete demo tenga un pedido asignado para poder recorrer la Ruta 02.
 public class DbSeeder
 {
     public const string SuperAdminEmail = "superadmin@greencongelados.com";
@@ -33,6 +34,12 @@ public class DbSeeder
     }
 
     public async Task SeedAsync(CancellationToken cancellationToken = default)
+    {
+        await SeedDemoDataAsync(cancellationToken);
+        await EnsureDemoOrderAsync(cancellationToken);
+    }
+
+    private async Task SeedDemoDataAsync(CancellationToken cancellationToken)
     {
         if (await _context.Users.AnyAsync(cancellationToken))
         {
@@ -96,6 +103,79 @@ public class DbSeeder
 
             _logger.LogInformation(
                 "DbSeeder: datos demo creados (3 usuarios, 5 categorías, 10 productos, envío, dirección y cupón).");
+        }
+        catch
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            throw;
+        }
+    }
+
+    /// Garantiza que el cadete demo tenga al menos un pedido visible. Sin esto,
+    /// la Ruta 02 de la documentación arranca con la lista vacía en una base
+    /// recién sembrada (y en las que se sembraron antes de existir este pedido).
+    private async Task EnsureDemoOrderAsync(CancellationToken cancellationToken)
+    {
+        var cadet = await _context.Users
+            .FirstOrDefaultAsync(user => user.Email == CadetEmail, cancellationToken);
+        var customer = await _context.Users
+            .FirstOrDefaultAsync(user => user.Email == UserEmail, cancellationToken);
+
+        if (cadet == null || customer == null)
+            return;
+
+        var hasVisibleOrders = await _context.Orders
+            .AnyAsync(order => order.IdCourier == cadet.IdUser && order.OrderStatus != OrderStatus.Cancelled, cancellationToken);
+
+        if (hasVisibleOrders)
+            return;
+
+        var products = await _context.Products
+            .Where(product => product.Status == ProductStatus.Available && product.CurrentStock > 0)
+            .OrderBy(product => product.IdProduct)
+            .Take(2)
+            .ToListAsync(cancellationToken);
+
+        if (products.Count == 0)
+            return;
+
+        var shippingCost = await _context.ShippingCost
+            .Where(cost => cost.IsActive)
+            .Select(cost => (decimal?)cost.Cost)
+            .FirstOrDefaultAsync(cancellationToken) ?? 0m;
+
+        var address = await _context.Addresses
+            .FirstOrDefaultAsync(a => a.IdUser == customer.IdUser, cancellationToken);
+
+        var items = products
+            .Select((product, index) => (Product: product, Quantity: index == 0 ? 2 : 1))
+            .ToList();
+
+        await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
+        try
+        {
+            var order = Order.Create(
+                customer.IdUser,
+                address?.Street ?? "Córdoba 1234",
+                address?.Dpto,
+                address?.References,
+                shippingCost,
+                items.Select(item => (item.Product.IdProduct, item.Product.Price, item.Quantity)),
+                promotion: null);
+
+            // Mismo camino que usa el admin: la asignación deja el pedido
+            // InDelivery para que GET /api/users/cadets/me/orders lo devuelva.
+            order.AssignCourier(cadet.IdUser);
+
+            foreach (var item in items)
+                item.Product.ReduceStock(item.Quantity);
+
+            _context.Orders.Add(order);
+            await _context.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+
+            _logger.LogInformation(
+                "DbSeeder: pedido demo creado y asignado al cadete ({Email}).", CadetEmail);
         }
         catch
         {

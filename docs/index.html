@@ -2225,6 +2225,7 @@
         <ul class="cred-notes">
           <li>Las tres cuentas ya tienen el <strong>email confirmado</strong>.</li>
           <li>Solo <code>user@greencongelados.com</code> tiene una dirección seed: <strong>Córdoba 1234, 4A</strong>.</li>
+          <li>El cadete demo arranca con un pedido asignado en estado <code>InDelivery</code> para recorrer la Ruta 02.</li>
           <li><code>cadet</code> y <code>superadmin</code> no tienen dirección cargada.</li>
           <li>Si registrás un usuario nuevo, primero confirmá el email y después creá una dirección.</li>
         </ul>
@@ -2538,11 +2539,19 @@
                   <span class="step-num" aria-hidden="true">2</span>
                   <p class="step-title">Ver los pedidos asignados</p>
                 </div>
-                <p class="step-text">El cadete solo ve los pedidos que tiene asignados.</p>
+                <p class="step-text">
+                  El cadete solo ve los pedidos que tiene asignados. El cadete demo ya tiene un
+                  pedido asignado; anotá su <code>idOrder</code> para los pasos siguientes.
+                </p>
                 <div class="endpoint">
                   <span class="method method--get">GET</span>
                   <code>/api/users/cadets/<wbr>me/orders</code>
                 </div>
+                <p class="step-text">
+                  ¿La lista vuelve vacía? Tu base se sembró antes de que existiera el pedido demo:
+                  creá una orden con la <a href="#track-user">Ruta 01</a> y asignala al cadete con la
+                  <a href="#track-admin">Ruta 03</a>.
+                </p>
               </li>
 
               <li>
@@ -2550,7 +2559,11 @@
                   <span class="step-num" aria-hidden="true">3</span>
                   <p class="step-title">Marcar el pedido en camino</p>
                 </div>
-                <p class="step-text">El body es un string JSON, no un objeto.</p>
+                <p class="step-text">
+                  El body es un string JSON, no un objeto. El pedido demo ya está en
+                  <code>InDelivery</code>, así que este <code>PATCH</code> es idempotente; después
+                  seguí con <code>Delivered</code>.
+                </p>
                 <div class="endpoint">
                   <span class="method method--patch">PATCH</span>
                   <code>/api/users/cadets/<wbr>me/orders/<wbr>{idOrder}/<wbr>status</code>
@@ -2601,8 +2614,9 @@
             </ol>
 
             <p class="track-tip">
-              <strong>Flujo logístico:</strong> el pedido pasa de <code>LogisticsPending</code> a
-              <code>InDelivery</code> y luego a <code>Delivered</code>. La cancelación restituye stock.
+              <strong>Flujo logístico:</strong> el pedido demo ya arranca en <code>InDelivery</code>;
+              el flujo completo es <code>LogisticsPending</code> → <code>InDelivery</code> → <code>Delivered</code>.
+              La cancelación restituye stock.
             </p>
           </article>
 
