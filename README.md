@@ -2,6 +2,12 @@
 
 Backend de un e-commerce de productos congelados con entrega a domicilio en Rosario.
 
+## Demo
+
+La aplicación está desplegada y disponible para probar en:
+
+**https://martingaletto15.github.io/GreenCongelados/**
+
 ## 1. Visión general
 
 ### Problema de negocio
