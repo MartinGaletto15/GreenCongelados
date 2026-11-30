@@ -68,6 +68,8 @@ nunit-*.xml
 # Agent / Project Specific
 #-------------------------------------------------
 .agents/
+.opencode/
+retos-entrevista.md
 Notas.txt
 registerconfirmation.txt
 GEMINI.md
