@@ -1,12 +1,64 @@
-# GreenCongelados
+# 🧊 GreenCongelados
 
-Backend de un e-commerce de productos congelados con entrega a domicilio en Rosario.
+Backend de un e-commerce de productos congelados con entrega a domicilio en Rosario: catálogo, carrito, checkout, cupones, logística y cuentas.
 
-## Demo
+[![.NET 8](https://img.shields.io/badge/.NET-8.0-512BD4?logo=dotnet&logoColor=white)](https://dotnet.microsoft.com/)
+[![ASP.NET Core](https://img.shields.io/badge/ASP.NET%20Core-Web%20API-512BD4?logo=dotnet&logoColor=white)](https://learn.microsoft.com/aspnet/core/)
+[![EF Core 8](https://img.shields.io/badge/EF%20Core-8-512BD4)](https://learn.microsoft.com/ef/core/)
+[![SQL Server](https://img.shields.io/badge/SQL%20Server-CC2927?logo=microsoftsqlserver&logoColor=white)](https://www.microsoft.com/sql-server)
+[![Swagger](https://img.shields.io/badge/Swagger-OpenAPI-85EA2D?logo=swagger&logoColor=black)](https://swagger.io/)
+[![Demo](https://img.shields.io/badge/Demo-Probar%20en%20vivo-brightgreen)](https://martingaletto15.github.io/GreenCongelados/)
 
-La aplicación está desplegada y disponible para probar en:
+> **Demo en vivo:** [**martingaletto15.github.io/GreenCongelados**](https://martingaletto15.github.io/GreenCongelados/)
+> Swagger UI contra la API desplegada, con datos y credenciales demo listos para usar.
 
-**https://martingaletto15.github.io/GreenCongelados/**
+---
+
+## Índice
+
+- [Demo y datos de prueba](#demo-y-datos-de-prueba)
+- [Cómo ejecutarlo localmente](#cómo-ejecutarlo-localmente)
+- [1. Visión general](#1-visión-general)
+- [2. Arquitectura y decisiones técnicas](#2-arquitectura-y-decisiones-técnicas)
+- [3. Alcance del proyecto](#3-alcance-del-proyecto)
+
+---
+
+## Demo y datos de prueba
+
+La API está desplegada y se puede probar sin instalar nada desde el Swagger UI:
+
+### 👉 https://martingaletto15.github.io/GreenCongelados/
+
+La base demo se resetea todos los días a las **04:00 (ART)** con un workflow de GitHub Actions, así que podés crear, modificar y borrar sin miedo: todo vuelve a su estado inicial.
+
+| Rol | Email | Contraseña |
+|---|---|---|
+| `SUPERADMIN` | `superadmin@greencongelados.com` | `Super1234` |
+| `USER` | `user@greencongelados.com` | `User1234` |
+| `CADET` | `cadet@greencongelados.com` | `Cadet1234` |
+
+El seeder también deja **10 productos**, **5 categorías**, una dirección de envío y el cupón **`BIENVENIDO10`** (10% de descuento con un mínimo de $5.000).
+
+> Las credenciales son públicas a propósito: es un entorno de demostración, no producción.
+
+## Cómo ejecutarlo localmente
+
+Requisitos: **.NET 8 SDK** y una instancia de **SQL Server** accesible (local, Docker o la nube).
+
+```bash
+git clone https://github.com/MartinGaletto15/GreenCongelados.git
+cd GreenCongelados
+
+dotnet user-secrets --project src/Web set "ConnectionStrings:DbConnectionString" "Server=localhost;Database=GreenCongelados;Trusted_Connection=True;TrustServerCertificate=True"
+dotnet user-secrets --project src/Web set "JwtSettings:Secret" "una-clave-de-al-menos-32-caracteres"
+
+dotnet run --project src/Web
+```
+
+Swagger queda disponible en `http://localhost:5027/swagger`.
+
+Al arrancar, la API aplica las migraciones (`Database:MigrateOnStartup`) y ejecuta un seeder idempotente con los datos demo. En Development, si no configurás credenciales SMTP, los correos de confirmación y recuperación se imprimen en la consola en lugar de enviarse.
 
 ## 1. Visión general
 
@@ -23,6 +75,8 @@ El sistema resuelve la operación completa de una tienda de congelados: publicar
 - **Promociones**: cupones con código único, vigencia por fechas, monto mínimo y descuento porcentual, fijo o envío gratis.
 - **Envío**: costo de envío configurable, con un único registro activo a la vez.
 - **Cuentas y seguridad**: roles `SUPERADMIN`, `ADMIN`, `USER` y `CADET`; registro con confirmación por correo, login con JWT, recuperación de contraseña, cambio de rol con jerarquía y baja lógica de cuenta.
+
+Son **más de 60 endpoints REST** documentados con OpenAPI.
 
 ### Stack tecnológico
 
@@ -77,8 +131,22 @@ La dirección de dependencias va hacia el dominio. Las entidades no dependen de 
 
 El modelo cubre usuarios, direcciones, carrito e ítems, productos y categorías, pedidos e ítems, promociones, costos de envío y tokens de usuario. Las relaciones muchos a muchos y los índices únicos se configuran en `Infrastructure/Persistence/DbContext.cs`.
 
+### Puntos de interés para revisar
+
+| Si querés ver... | Empezá por |
+|---|---|
+| Concurrencia y transacciones de stock | `OrderService.CreateAsync` + [ADR 0001](docs/adr/0001-concurrencia-de-stock.md) |
+| Revocación de sesiones JWT | `UserSessionValidator` + [ADR 0002](docs/adr/0002-sesiones-jwt-security-stamp.md) |
+| Reglas e invariantes de dominio | `src/Domain/Entities/**` |
+| Contrato uniforme de errores | `GlobalExceptionHandlingMiddleware` |
+| Configuración validada al arrancar | `src/Web/Program.cs` |
+
 ### Documentación de decisiones
 
 - [ADR 0001 — Concurrencia de stock y transiciones de estado](docs/adr/0001-concurrencia-de-stock.md)
 - [ADR 0002 — Sesiones JWT de una hora con security_stamp persistido](docs/adr/0002-sesiones-jwt-security-stamp.md)
 - [ADR 0003 — Estado de producto derivado del stock](docs/adr/0003-estado-de-producto.md)
+
+## 3. Alcance del proyecto
+
+Este repositorio es una pieza de portfolio: el objetivo es mostrar arquitectura, modelado de dominio y criterio en las decisiones de backend, no operar un negocio real. El foco está en el código y en los ADRs; la API se consume desde cualquier cliente HTTP (incluido el Swagger desplegado). Los datos demo se resetean a diario y las credenciales son públicas a propósito.
