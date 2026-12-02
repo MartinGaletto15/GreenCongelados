@@ -111,13 +111,22 @@ public class OrderService : IOrderReadOnlyService, IOrderWriteService
             items.Add((product.IdProduct, product.Price, cartItem.Quantity, product.Name));
         }
 
-        var normalizedCouponCode = request.CouponCode is not null
-            ? Promotion.NormalizeCouponCode(request.CouponCode) : null;
-        var promotion = normalizedCouponCode != null
-            ? (await _promotionRepository.GetAllAsync()).FirstOrDefault(x => x.CouponCode == normalizedCouponCode) : null;
+        Promotion? promotion = null;
+        if (!string.IsNullOrWhiteSpace(request.CouponCode))
+        {
+            promotion = await _promotionRepository.GetByCodeAsync(request.CouponCode)
+                ?? throw new AppValidationException("El cupon no existe o no es valido.", "PROMOTION_NOT_FOUND", 404);
+        }
 
         var shippingCost = await _shippingCostService.GetActiveAsync();
         decimal baseShippingAmount = shippingCost?.Cost ?? 0;
+
+        // Fail-fast: valida vigencia y monto mínimo antes de abrir la transacción y tocar stock.
+        if (promotion is not null)
+        {
+            var subtotal = items.Sum(x => x.UnitPrice * x.Quantity);
+            promotion.CalculateDiscount(subtotal, baseShippingAmount);
+        }
 
         await _unitOfWork.BeginTransactionAsync();
         try
