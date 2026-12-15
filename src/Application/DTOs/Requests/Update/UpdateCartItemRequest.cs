@@ -3,5 +3,5 @@ using System.ComponentModel.DataAnnotations;
 namespace Application.DTOs.Requests.Update;
 
 public record UpdateCartItemRequest(
-    [Required(ErrorMessage = "La cantidad es obligatoria.")] int Quantity
+    [Range(1, int.MaxValue, ErrorMessage = "La cantidad debe ser mayor que cero.")] int Quantity
 );
